@@ -2,32 +2,59 @@
 # LINUX-SPECIFIC ZSH CONFIGURATION
 # ============================================================================
 # This file is sourced by ~/.zshrc on Linux systems
-# It handles standard Linux paths for plugin installation
+# It handles plugin paths for Debian/Ubuntu (the nodes) and Arch (Astraeus).
+# Each distro puts the same files in a different place, so each block below
+# tries the known paths in order and sources the first one that exists.
+
+# Source the first readable file from the arguments. Returns 1 if none exist.
+_zshrc_source_first() {
+    local f
+    for f in "$@"; do
+        if [[ -r "$f" ]]; then
+            source "$f"
+            return 0
+        fi
+    done
+    return 1
+}
 
 # ============================================================================
-# FZF - FUZZY FINDER (Linux paths)
+# FZF - FUZZY FINDER
 # ============================================================================
+# fzf 0.48 and newer print their own zsh setup with `fzf --zsh`, which needs
+# no path (Arch, Ubuntu 26.04). Older fzf (Ubuntu 24.04 has 0.44) exits with
+# an error on that flag, so fall back to the files the package ships.
 
-if [[ -f /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
-    source /usr/share/doc/fzf/examples/key-bindings.zsh
+if (( $+commands[fzf] )); then
+    if _fzf_init="$(fzf --zsh 2>/dev/null)"; then
+        eval "$_fzf_init"
+    else
+        # Debian/Ubuntu, then Arch
+        _zshrc_source_first \
+            /usr/share/doc/fzf/examples/key-bindings.zsh \
+            /usr/share/fzf/key-bindings.zsh
+        _zshrc_source_first \
+            /usr/share/doc/fzf/examples/completion.zsh \
+            /usr/share/fzf/completion.zsh
+    fi
+    unset _fzf_init
 fi
 
-if [[ -f /usr/share/doc/fzf/examples/completion.zsh ]]; then
-    source /usr/share/doc/fzf/examples/completion.zsh
-fi
-
 # ============================================================================
-# ZSH PLUGINS (Linux paths)
+# ZSH PLUGINS
 # ============================================================================
 # Load plugins - syntax-highlighting MUST be last
+# Debian/Ubuntu install to /usr/share/<plugin>/, Arch to /usr/share/zsh/plugins/<plugin>/
 
 # Fish-like autosuggestions from history
-if [[ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
-    source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-fi
+_zshrc_source_first \
+    /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+    /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # CRITICAL: This must be the LAST plugin sourced
 # Syntax highlighting colors your commands as you type
-if [[ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
-    source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-fi
+_zshrc_source_first \
+    /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+    /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+unfunction _zshrc_source_first
